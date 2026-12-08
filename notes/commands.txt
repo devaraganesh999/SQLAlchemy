@@ -1,0 +1,72 @@
+>python -m venv .venv      
+? D:\Tools\python312\python.exe: No module named venv
+
+>python -m virtualenv .venv
+>.venv\Scripts\activate
+> pip install -r requirements.txt
+
+>uvicorn app.main:app --reload
+
+? Here in app.main, app is the folder name and main is the python file present inside app folder
+? app.main:app ---> Here app is the instace of FastAPI()
+
+```
+(.venv) PS D:\Gan> uvicorn app.main:app --reload
+
+INFO: Will watch for changes in these directories: ['D:\\Gan']
+
+ERROR: [WinError 10013] An attempt was made to access a socket in a way forbidden by its access permissions
+
+```
+
+```Solution
+WinError 10013 on Windows usually means Uvicorn could not bind to the network port it wants to use.
+
+By default, this command:
+
+PowerShell
+>uvicorn app.main:app --reload
+
+tries to start on:
+
+Plain Text
+127.0.0.1:8000
+
+
+Common causes
+1. Port 8000 is already being used
+
+Check what is using port 8000:
+
+PowerShell
+>netstat -ano | findstr :8000
+
+If you see output such as:
+
+Plain Text
+TCP 127.0.0.1:8000 ... LISTENING 12345
+
+(.venv) PS D:\Gan> netstat -ano | findstr :8000
+  TCP    127.0.0.1:8000         0.0.0.0:0              LISTENING       14400
+
+Find the process:
+
+PowerShell
+> tasklist | findstr 12345
+
+(.venv) PS D:\Gan> tasklist | findstr 14400
+Code.exe                     14400 Console                    1    120,600 K
+
+Kill it if needed:
+
+PowerShell
+>taskkill /PID 12345 /F
+
+Or start FastAPI on another port:
+
+PowerShell
+>uvicorn app.main:app --reload --port 8080
+```
+
+
+>import pdb; pdb.set_trace()

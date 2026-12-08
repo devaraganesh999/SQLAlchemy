@@ -70,3 +70,17 @@ PowerShell
 
 
 >import pdb; pdb.set_trace()
+
+>pip install alembic
+
+>alembic init -t async migration
+--> for initialization
+
+> change in env.py 
+
+>alembic revision --autogenerate -m "added models"
+>alembic upgrade head
+>alembic downgrade -1
+>alembic history
+>alembic current
+

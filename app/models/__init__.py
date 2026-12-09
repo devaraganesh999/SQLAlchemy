@@ -4,4 +4,4 @@ from app.models.comment import Comment
 from app.models.profile import Profile
 from app.models.course import Course
 from app.models.associations import student_course
-from app.models.student import Students
+from app.models.student import Student

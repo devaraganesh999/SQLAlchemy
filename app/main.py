@@ -20,7 +20,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import engine, get_db
-
+from app.routers.user import router as user_router
+from app.routers.post import router as post_router
+from app.routers.profile import router as profile_router
 
 # ---------------------------------------------------------------------------
 # 1. APPLICATION LIFESPAN
@@ -76,6 +78,9 @@ app = FastAPI(
 )
 
 
+app.include_router(user_router)
+app.include_router(post_router)
+app.include_router(profile_router)
 # ---------------------------------------------------------------------------
 # 3. HOME ENDPOINT
 # ---------------------------------------------------------------------------

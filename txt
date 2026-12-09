@@ -870,6 +870,263 @@ async def get_all_users(db:AsyncSession):
 
 Aggregations, GROUP BY & HAVING
 
+Aggregations
+
+1. How to use aggregarion
+2. Aggregrations - count(), sum(), avg(), min(), max()
+3. What are aggregations
+4. Why to Use Aggregartions
+
+# All users along with their posts
+async def get_all_users(db:AsyncSession):
+
+    users = select(User).options(joinedload(User.posts))
+    
+    res = await db.scalars(users)
+
+    return res.unique().all() 
+
+--> What role func plays in case of Aggregations
+
+# count() 
+
+> To get the count of posts of user with id 3
+users = (select(func.count(Post.id)).where(Post.user_id == 3))
+
+async def get_all_users(db:AsyncSession):
+
+    total_posts = (select(func.count(Post.id)).where(Post.user_id == 3))
+    
+    res = await db.scalar(total_posts) # use scalar when only no is output
+
+    return res
+
+# Alembic Migration Commands
+
+>alembic revision --autogenerate -m "add views to post"
+>alembic upgrade head
+
+--> Write the essential alembic commands when making backend applications for production from scratch and its meaning and why to use
+
+# sum()
+
+from sqlalchemy import Text, ForeignKey, Integer, String
+
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.database import Base
+
+
+class Post(Base):
+    __tablename__ = "posts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(100), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    views:Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    # Define a relationship to the User model
+    user: Mapped["User"] = relationship(back_populates="posts")
+    comments: Mapped[list["Comment"]] = relationship(back_populates="post", cascade="all, delete-orphan")
+
+--> What is the difference b/w default and server_default() when createing the model class for Table
+--> When to use default and when to use server_default
+
+async def get_all_users(db:AsyncSession):
+
+    # total_posts = (select(func.count(Post.id)).where(Post.user_id == 3))
+    total_posts = (select(func.sum(Post.views)).where(Post.user_id == 3))
+    
+    res = await db.scalar(total_posts)
+
+    return res
+
+# avg()
+
+async def get_all_users(db:AsyncSession):
+
+    # total_posts = (select(func.count(Post.id)).where(Post.user_id == 3))
+    # total_posts = (select(func.sum(Post.views)).where(Post.user_id == 3))
+    total_posts = (select(func.avg(Post.views)).where(Post.user_id == 3))
+    
+    res = await db.scalar(total_posts)
+
+    return res
+
+# max()
+
+async def get_all_users(db:AsyncSession):
+
+    # total_posts = (select(func.count(Post.id)).where(Post.user_id == 3))
+    # total_posts = (select(func.sum(Post.views)).where(Post.user_id == 3))
+    #total_posts = (select(func.avg(Post.views)).where(Post.user_id == 3))
+    total_posts = (select(func.max(Post.views)).where(Post.user_id == 3))
+   
+    res = await db.scalar(total_posts)
+
+    return res
+
+# max with subquery
+
+async def get_all_users(db:AsyncSession):
+
+    # total_posts = (select(func.count(Post.id)).where(Post.user_id == 3))
+    # total_posts = (select(func.sum(Post.views)).where(Post.user_id == 3))
+    #total_posts = (select(func.avg(Post.views)).where(Post.user_id == 3))
+    # total_posts = (select(func.max(Post.views)).where(Post.user_id == 3))
+    # total_posts = (select(func.min(Post.views)).where(Post.user_id == 3))
+   
+    posts = (select(Post).where(Post.views == select(func.max(Post.views)).scalar_subquery()))
+    res = await db.scalars(posts)
+
+    return res.all()
+
+    --> Explain this subquery with proper example i/p o/p with clear explanantions
+
+
+# min()
+
+async def get_all_users(db:AsyncSession):
+
+    # total_posts = (select(func.count(Post.id)).where(Post.user_id == 3))
+    # total_posts = (select(func.sum(Post.views)).where(Post.user_id == 3))
+    #total_posts = (select(func.avg(Post.views)).where(Post.user_id == 3))
+    total_posts = (select(func.min(Post.views)).where(Post.user_id == 3))
+   
+    res = await db.scalar(total_posts)
+
+    return res
+
+# min with subquery
+
+async def get_all_users(db:AsyncSession):
+
+    # total_posts = (select(func.count(Post.id)).where(Post.user_id == 3))
+    # total_posts = (select(func.sum(Post.views)).where(Post.user_id == 3))
+    #total_posts = (select(func.avg(Post.views)).where(Post.user_id == 3))
+    # total_posts = (select(func.max(Post.views)).where(Post.user_id == 3))
+    # total_posts = (select(func.min(Post.views)).where(Post.user_id == 3))
+   
+    posts = (select(Post).where(Post.views == select(func.min(Post.views)).scalar_subquery()))
+    res = await db.scalars(posts)
+
+    return res.all()
+
+    --> Explain this subquery with proper example i/p o/p with clear explanantions
+
+--> This shows where and how to use scalar, scalars and scalar_subquery
+
+# query with min and max 
+
+--> We can get records of both min and max records
+
+async def get_all_users(db:AsyncSession):
+
+    # total_posts = (select(func.count(Post.id)).where(Post.user_id == 3))
+    # total_posts = (select(func.sum(Post.views)).where(Post.user_id == 3))
+    #total_posts = (select(func.avg(Post.views)).where(Post.user_id == 3))
+    # total_posts = (select(func.max(Post.views)).where(Post.user_id == 3))
+    # total_posts = (select(func.min(Post.views)).where(Post.user_id == 3))
+   
+    min_views = select(func.min(Post.views)).scalar_subquery()
+    max_views = select(func.max(Post.views)).scalar_subquery()
+
+
+    posts = (select(Post).where((Post.views == min_views) | (Post.views == max_views)))
+    res = await db.scalars(posts)
+
+    return res.all()
+
+--> Explain this query with min and max with proper explanation and data
+
+--> How above query is related with aliased() Explain Clearly
+
+# Clauses
+1. GROUP BY 
+
+> Why we use Group By
+> What is Group By
+
+we want o/p as the user_id, user_name and cunt of post by that user, To achieve this we can use Group By
+
+id name post_count
+1   gun 3
+2   ram 5
+3   roy 3
+
+Here we apply Group BY on the User_id
+
+async def get_all_users(db:AsyncSession):
+
+    total_posts = (select(User.id, User.name.label("username"), func.count(Post.id).label("total_posts")).join(User.posts).group_by(User.id))
+    res = await db.execute(total_posts).all()
+
+    return [
+        {"id":result.id, "username":result.username, "total_posts":result.total_posts} for result in res
+    ]
+
+# total_posts = (select(User.id, User.name.label("username"), func.count(Post.id).label("total_posts")).join(User.posts).group_by(User.id))
+    
+> Here my doubt is we apply join on specific column right then if we do join(User.posts) then which colum it will take where are we specifying
+> If not posts are not there for user this won't work so we need to use outer join
+
+
+async def get_all_users(db:AsyncSession):
+
+    total_posts = (select(User.id, User.name.label("username"), func.count(Post.id).label("total_posts")).outerjoin(User.posts).group_by(User.id))
+
+    res = await db.execute(total_posts).all()
+
+    return [
+        {"id":result.id, "username":result.username, "total_posts":result.total_posts} for result in res
+    ]
+
+# Having Claude
+
+> Where to use?
+--> Use having after the groupby
+--> Use where before GroupBy
+-> What is the difference b/w where and having?
+
+# Tell in which all the scenarions HAVING is Used?
+
+Imp:: 
+# HAVING filters based on the GROUPBY
+# Where is used to filter ROWS
+
+# Users with posts > 3
+async def get_all_users(db:AsyncSession):
+
+    # total_posts = (select(func.count(Post.id)).where(Post.user_id == 3))
+    # total_posts = (select(func.sum(Post.views)).where(Post.user_id == 3))
+    #total_posts = (select(func.avg(Post.views)).where(Post.user_id == 3))
+    # total_posts = (select(func.max(Post.views)).where(Post.user_id == 3))
+    # total_posts = (select(func.min(Post.views)).where(Post.user_id == 3))
+   
+    # min_views = select(func.min(Post.views)).scalar_subquery()
+    # max_views = select(func.max(Post.views)).scalar_subquery()
+
+
+    # posts = (select(Post).where((Post.views == min_views) | (Post.views == max_views)))
+
+    # total_posts = (select(User.id, User.name.label("username"), func.count(Post.id).label("total_posts")).join(User.posts).group_by(User.id))
+    # total_posts = (select(User.id, User.name.label("username"), func.count(Post.id).label("total_posts")).outerjoin(User.posts).group_by(User.id))
+    total_posts = (select(User.id, User.name.label("username"), func.count(Post.id).label("total_posts")).outerjoin(User.posts).group_by(User.id).having(func.count(Post.id) > 3))
+
+    res = await db.execute(total_posts).all()
+
+    return [
+        {"id":result.id, "username":result.username, "total_posts":result.total_posts} for result in res
+    ]
+
+--> Explain having, groupby with proper input and output data with proper examples
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+
+
+
 
 
 

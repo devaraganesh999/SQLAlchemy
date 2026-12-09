@@ -79,17 +79,42 @@ async def create_user(db: AsyncSession, user_data: UserCreate) -> User:
 
 #     return res.all() 
 
+# async def get_all_users(db:AsyncSession):
+
+#     roy_post1 = aliased(Post)
+#     roy_post2 = aliased(Post)
+
+#     # users = select(User).join(User.posts.of_type(roy_post1)).join(User.posts.of_type(roy_post2)).where(roy_post1.title=="Roy Post1", roy_post2.title=="Roy Post2")
+    
+#     users = select(User).where(User.posts.any(Post.title=="Roy Post1"), User.posts.any(Post.title=="Roy Post2"))
+#     res = await db.scalars(users)
+
+#     return res.all() 
+
 async def get_all_users(db:AsyncSession):
 
-    roy_post1 = aliased(Post)
-    roy_post2 = aliased(Post)
+    # total_posts = (select(func.count(Post.id)).where(Post.user_id == 3))
+    # total_posts = (select(func.sum(Post.views)).where(Post.user_id == 3))
+    #total_posts = (select(func.avg(Post.views)).where(Post.user_id == 3))
+    # total_posts = (select(func.max(Post.views)).where(Post.user_id == 3))
+    # total_posts = (select(func.min(Post.views)).where(Post.user_id == 3))
+   
+    # min_views = select(func.min(Post.views)).scalar_subquery()
+    # max_views = select(func.max(Post.views)).scalar_subquery()
 
-    # users = select(User).join(User.posts.of_type(roy_post1)).join(User.posts.of_type(roy_post2)).where(roy_post1.title=="Roy Post1", roy_post2.title=="Roy Post2")
-    
-    users = select(User).where(User.posts.any(Post.title=="Roy Post1"), User.posts.any(Post.title=="Roy Post2"))
-    res = await db.scalars(users)
 
-    return res.all() 
+    # posts = (select(Post).where((Post.views == min_views) | (Post.views == max_views)))
+
+    # total_posts = (select(User.id, User.name.label("username"), func.count(Post.id).label("total_posts")).join(User.posts).group_by(User.id))
+    # total_posts = (select(User.id, User.name.label("username"), func.count(Post.id).label("total_posts")).outerjoin(User.posts).group_by(User.id))
+    total_posts = (select(User.id, User.name.label("username"), func.count(Post.id).label("total_posts")).outerjoin(User.posts).group_by(User.id).having(func.count(Post.id) > 3))
+
+    res = await db.execute(total_posts).all()
+
+    return [
+        {"id":result.id, "username":result.username, "total_posts":result.total_posts} for result in res
+    ]
+
 
 
 

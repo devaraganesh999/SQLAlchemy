@@ -1123,11 +1123,340 @@ async def get_all_users(db:AsyncSession):
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+Subqueries & Scalar Subqueries
+
+What are subqueries?
+How to write subqueries in PostgreSQL?
 
 
+SubQueries in SQLAlchemy
+
+3 types of subqueries in SQLAlchemy
+
+1. Inner Query
+2. subquery()
+3. scalar_subquery()
+
+In subqueries there will be one inner query and one outer query
+> Inner query will get executed first and later outer query gets executed
+
+# On user posts and comments
+Find all users who has atleast one post with more than 300 views
+
+How to write this Query
+
+> First we will write inner sub query
+
+post_inner_query = (select(Post.user_id).where(Post.views > 300))
+
+result = await db.scalars(post_subquery)
+
+return result.all()
+
+# Example
+
+Rahul, user_id(3) -> 3 posts, 1-200, 2-50, 3-400 views
+Roy, user_id(4) -> 3 Posts, 1-300, 2-400, 3-500 views
+Vivek, user_id(5) -> 0 posts
 
 
+> We will write outer query now
+
+outer_query = (Select(User).where(User.id.in_(post_subquery)))
+
+#Actual Query
+
+async def get_all_users(db:AsyncSession):
+
+    post_subquery = (select(Post.user_id).where(Post.views > 300))
+
+    outer_query = (select(User).where(User.id.in_(post_subquery))) # Here we are binding inner query inside outer query
+
+    result = await db.scalars(outer_query) # We are returning the results of outer query
+
+    return result.all()
+
+> .subquery()
+
+--> SQLAlchemy makes an imaginary/derived table if we use .subquery()
+
+# Find User who has more than one Post
+
+    post_counts = select(Post.user_id, func.count(Post.id).label("post_count")).group_by(Post.user_id).subquery()
+
+Here .subquery() makes an imaginary table where user_id and post_count are stored
+
+Example ::
+
+user_id post_count
+3       3
+4       3
+5       0
+
+    # 2. .subquery()
+    post_counts = select(Post.user_id, func.count(Post.id).label("total_count")).group_by(Post.user_id).subquery()
+
+    users = select(User.name, post_counts.c.total_count).join(post_counts, User.id==post_counts.c.user_id).where(post_counts.c.total_count > 1)
+
+    result = await db.execute(users).all()
+
+    return [
+        {
+            "name":result.name,
+            "total_count":result.total_count
+        }
+        for row in result
+    ]
+
+    Explain this subquery() part and the queries in detail with clear explnation with clearing ambiguity
+
+# 3. scalar_subquery()
+
+    # 3. scalar_subquery --> user mostly in aggregate functions
+
+    # Find posts whose views are greater than average of views of all the posts
+
+    average_views = (select(func.avg(Post.views)).scalar_subquery())
+
+    post = (select(Post).where(Post.views > average_views))
+
+    res = await db.scalars(post)
+
+    return res.all()
+
+    
+    Explain this scalar_subquery() part and the queries in detail with clear explnation with clearing ambiguity
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Bulk operations(Create, Insert,Update & Delete)
 
 
+# When we need to import bulk records into database from an Excel or csv file
 
+# First will see with for loop
+
+# Then we will tackle the issue faced with that and solve that as well
+
+async def bulk_create_users(db:AsyncSession, users_data:list[UserCreate]):
+    # new_users = []
+
+    # for user_data in users_data:
+    #     new_user = User(
+    #         name=user_data.name,
+    #         email=user_data.email,
+    #         age=user_data.age,
+    #         is_active=user_data.is_active
+    #     )
+
+    #     new_users.append(new_user)
+
+    new_users=[
+        user_data.model_dump()
+        for user_data in users_data
+    ]
+
+    try:
+        users = insert(User).returning(User) #returning(User) means we need to show the see in return as well
+
+        result = await db.execute(users, new_users)
+
+        inserted_users = result.scalars().all()
+
+        await db.commit()
+
+        return inserted_users
+    except Exception as e:
+        await db.rollback()
+        raise e
+
+In the above bulk create an issue is present suppose if thre records are 10k or one lakh, this loop is not good
+> If less records are present this loop is OK
+
+>So We apply batch if user gives 10k records, otherwise our applications won't respond
+
+So In case of batches,
+
+each batch 1k, then lot of load won't be there on app and db, we can also show the progress bar on the progress,
+
+async def bulk_create_users_batches(db:AsyncSession, users_data:list[UserCreate],batch_size:int=100):
+
+    try:
+
+        for start in range(0, len(users_data), batch_size):
+            batch = users_data[start:start+batch_size]
+            
+            result = await db.execute(insert(User), batch)
+
+        # This is outside for loop, because if any issues duplicates won't be there Explain how
+        await db.commit()
+
+        return {
+             "message": f"{len(users_data)} users created successfully in batches of {batch_size}"
+        }
+    except Exception as e:
+        await db.rollback() # Importance of this rollback here Explain?
+        raise e
+
+What is the problem with the looping and why we need bulk operation?
+Explain the bulk operation code above where we have commit outside for loop and importance of rollback in various scenarios?
+
+
+# Bulk Update (rearly used)
+async def bulk_update_users(db:AsyncSession, users_data:list[UserUpdateBulk]):
+
+    update_users=[
+        user_data.model_dump()
+        for user_data in users_data
+    ]
+
+    try:
+        users = update(User)
+        
+        result = await db.execute(users, update_users)
+
+        await db.commit()
+
+        return {
+            "message":f"{len(users_data)} users updated successfully! "
+        }
+    except Exception as e:
+        await db.rollback()
+        raise e
+
+# Explain the difference between put and patch in fastapi? When to use what?
+
+
+# BulkDelete
+
+# Why we have return and raise what is the difference?
+
+
+async def bulk_delete_users(db:AsyncSession, user_ids:list[int]):
+    try:
+        users = delete(User).where(User.id.in_(user_ids))
+
+        result = await db.execute(users)
+
+        await db.commit()
+
+        return {
+            "message":f"{result.rowcount} users deleted successfully!"
+        }
+    except Exception as e:
+        await db.rollback()
+        raise e
+
+
+>routers
+
+@router.post("/bulk/upload/batches", response_model=dict)
+async def bulk_create_users(user_datas:list[UserCreate], db:AsyncSession=Depends(get_db), batch_size:int=100):
+  if not user_datas:
+    raise HTTPException(status_code=400,detail="No user data provided!")
+
+  return await user_service.bulk_create_users_batches(db,user_datas, batch_size)
+
+@router.patch("/bulk/update", response_model=dict)
+async def bulk_create_users(user_datas:list[UserUpdateBulk], db:AsyncSession=Depends(get_db)):
+  if not user_datas:
+    raise HTTPException(status_code=400,detail="No user data provided!")
+
+  return await user_service.bulk_update_users(db,user_datas)
+
+@router.delete("/bulk/delete", response_model=dict)
+async def bulk_Delete_users(user_ids:list[int], db:AsyncSession=Depends(get_db)):
+  if not user_ids:
+    raise HTTPException(status_code=400, detail="No user ids provided!")
+
+  return await user_service.bulk_delete_users(db, user_ids)
+
+
+Explain and question yourself about explanantion and answer clearly without any ambiguity.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Connection Pooling & Indexes
+
+Assume 5 users are using our application and at a time 5 requests are fired
+
+APPLICATION --> 5 users > 5 Requests (any kind of put, patch, get, post etc.,)
+
+> Each request gets a connectin builds
+
+> SQLAlchemy is a ORM, builds connection, pull connection
+
+> If 5 requests comes at a time, 5 connections builds and 5 pool builds
+
+> Each user builds Each user connection
+
+What is the use of Connection POOl
+
+> By default the pool_size will be 5
+
+> If our application became huge, and we did not defined this pool_size and tommorrow 20 users came, we did not told sqlalchemy that how many pools by default it is 5
+
+> in 20 users 5 users connections will be built and 15 users has to wait
+
+> When these first 5 requests any one completes, the connection is free and one of 15 gets connected
+
+> Example of restaurent eith 10 seats, first 10 people came all the seats are occupied
+> If another 10 users comes, they need to wait, if any person eating completes, then the waiting person gets the chance to sit and eat.
+
+> similarly pool connection also works here same
+
+
+engine = create_async_engine(
+    DATABASE_URL,
+    echo=True,
+    pool_size=10,
+    max_overflow=20,
+    pool_timeout=30,
+    pool_recycle=1800,#30min
+    pool_pre_ping=True
+)
+
+max_overflow is also a type of pool size explain clearly
+
+> pool_timeout also explain clearly ? what waits and which waits etc.,
+
+> suppose we have 10 users and all got 10 connetions witht he application pool
+> suppose now 5 users are still working and 5 users are idel
+> and 5 users are waiting for new connection they will get some connection timeout error or some error related to connection
+> Now pool_recycle checks after 30 mins if any idel connections are present if there, it will closes that connection and opens new ones
+> and then new waiting 5 users gets the connection
+> This is how pool_recycle works
+
+pool_pre_ping=True --> This check the connection is alive or not before using it
+
+    pool_size=10,
+    max_overflow=20,
+    pool_timeout=30,
+    pool_recycle=1800,#30min
+    pool_pre_ping=True
+
+These things are used to make our application fast
+
+To make still fast we can use redis to avoid requests to the database, if data is present in redis
+
+> second request gets data from redis. so database qurey is saved,  This makes application faster
+
+> We can also apply rate_limit, If a user in a specific time he can fires queires only few like in IRCTC CNF propability
+
+
+Our Indexes, to make the application faster
+
+Why we use indexes here? Importance and uses of Indexex?
+
+Use Index=True in model to make column as index
+
+For cmposite Index tell in table agrs inside the model
+
+What is composite index, why it is used, importanc eof it?
+
+Uses of making Indexes in Tables?
+
+--> If no index it will check all the rows and columns
+--> If indeing is made, it will know which to search and it will search directly
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
 

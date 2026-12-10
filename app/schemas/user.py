@@ -12,6 +12,15 @@ class UserUpdate(BaseModel):
     email:EmailStr|None = Field(default=None)
     age:int|None = Field(default=None, ge=18)
 
+class UserUpdateBulk(BaseModel):
+    id:int
+    name:str|None = Field(default=None, min_length=2,max_length=100)
+    email:EmailStr|None = Field(default=None)
+    age:int|None = Field(default=None, ge=18)
+
+class UserbulkDelete(BaseModel):
+    ids:list[int]
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -27,4 +36,5 @@ class UserListResponse(BaseModel):
     page:int
     page_size:int
     items:list[UserResponse]
+
     

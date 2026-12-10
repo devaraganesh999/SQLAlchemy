@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
-from app.schemas.user import UserCreate, UserUpdate, UserResponse, UserListResponse
+from app.schemas.user import UserCreate, UserUpdate, UserResponse, UserListResponse, UserUpdateBulk
 from app.database import get_db
 
 from app.service import user as user_service
@@ -79,3 +79,32 @@ async def delete_user(user_id:int, db:AsyncSession=Depends(get_db)):
 @router.get("/all/users")
 async def get_all_users(db:AsyncSession=Depends(get_db)):
   return await user_service.get_all_users(db)
+
+
+@router.post("/bulk/upload", response_model=list[UserResponse])
+async def bulk_create_users(user_datas:list[UserCreate], db:AsyncSession=Depends(get_db)):
+  if not user_datas:
+    raise HTTPException(status_code=400,detail="No user data provided!")
+
+  return await user_service.bulk_create_users(db,user_datas)
+
+@router.post("/bulk/upload/batches", response_model=dict)
+async def bulk_create_users(user_datas:list[UserCreate], db:AsyncSession=Depends(get_db), batch_size:int=100):
+  if not user_datas:
+    raise HTTPException(status_code=400,detail="No user data provided!")
+
+  return await user_service.bulk_create_users_batches(db,user_datas, batch_size)
+
+@router.patch("/bulk/update", response_model=dict)
+async def bulk_create_users(user_datas:list[UserUpdateBulk], db:AsyncSession=Depends(get_db)):
+  if not user_datas:
+    raise HTTPException(status_code=400,detail="No user data provided!")
+
+  return await user_service.bulk_update_users(db,user_datas)
+
+@router.delete("/bulk/delete", response_model=dict)
+async def bulk_Delete_users(user_ids:list[int], db:AsyncSession=Depends(get_db)):
+  if not user_ids:
+    raise HTTPException(status_code=400, detail="No user ids provided!")
+
+  return await user_service.bulk_delete_users(db, user_ids)
